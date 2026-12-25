@@ -7,8 +7,8 @@ import java.util.Set;
 
 public class Hello {
     public static void main(String[] args) throws IOException {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 8080), 0);
-        var assets = Set.of("/index.html", "/app.js", "/style.css",
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", Integer.getInteger("port", 8080)), 0);
+        var assets = Set.of("/emprise.svg", "/index.html", "/app.js", "/style.css",
                 "/react.production.min.js", "/react-dom.production.min.js");
         server.createContext("/", exchange -> {
             try (exchange) {
@@ -20,7 +20,7 @@ public class Hello {
                     type = "application/json";
                     body = "{\"message\":\"Hello, World!\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 } else if (assets.contains(path)) {
-                    type = path.endsWith(".js") ? "text/javascript" :
+                    type = path.endsWith(".svg") ? "image/svg+xml" : path.endsWith(".js") ? "text/javascript" :
                             path.endsWith(".css") ? "text/css" : "text/html";
                     body = Files.readAllBytes(Path.of("frontend", path.substring(1)));
                 } else {
@@ -33,6 +33,7 @@ public class Hello {
             }
         });
         server.start();
-        System.out.println("Open http://127.0.0.1:8080");
+        System.out.println("Open http://127.0.0.1:" + server.getAddress().getPort());
     }
 }
+
