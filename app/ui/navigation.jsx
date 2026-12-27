@@ -286,6 +286,10 @@ export function Header({ demo, path, arg }) {
             onClick={async () => {
               await api("logout", {});
               sessionStorage.removeItem("desk");
+              if (sessionStorage.personaTest) {
+                sessionStorage.removeItem("personaTest");
+                history.replaceState(null, "", "#personas");
+              }
               location.reload();
             }}
           >

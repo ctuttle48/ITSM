@@ -253,7 +253,7 @@ class Distribution {
             && time(snap.getString("expires")).isAfter(d.now));
     for (Object o : snap.getJSONObject("snapshot").getJSONArray("rows")) {
       var r = (JSONObject) o;
-      allow(Desk.staff(d, r) && Desk.staff(d, Desk.get(d, r.getString("id"), false)));
+      allow(Reports.permitted(d, r) && Reports.permitted(d, Desk.get(d, r.getString("id"), false)));
     }
   }
 

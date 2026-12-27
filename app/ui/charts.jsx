@@ -1,4 +1,4 @@
-import { state, date, Button, Dialog, api, recordLink, cards, Table } from "./base";
+import { state, date, Button, Dialog, api, reportSource, has, cards, Table } from "./base";
 import { Segments } from "./flow";
 
 const colors = ["#007782", "#475ab0", "#ae5c18", "#8e477b", "#416980", "#287948", "#69648c"];
@@ -227,8 +227,8 @@ export function Sources({ ids, close }) {
     <Dialog title={"Source records · " + ids.length} close={close}>
       {ids.length ? (
         <>
-          <p>Open a record to inspect its details.</p>
-          <div className="record-links">{ids.slice(p * 20, p * 20 + 20).map(recordLink)}</div>
+            {has("agent") && <p>Open a record to inspect its details.</p>}
+            <div className="record-links">{ids.slice(p * 20, p * 20 + 20).map(reportSource)}</div>
           {ids.length > 20 && (
             <div className="pager">
               <button disabled={!p} onClick={() => page(p - 1)}>

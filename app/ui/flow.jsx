@@ -11,6 +11,7 @@ import {
   Form,
   field,
   recordLink,
+  reportSource,
   cards,
 } from "./base";
 import { ExecutiveFilters } from "./executive-filters";
@@ -448,7 +449,7 @@ export function Workflows({ rows, startMonth, endMonth, kind, onKind, options, f
               <Table
                 rows={visible.slice(8 * cursor, 8 * cursor + 8)}
                 columns={{
-                  Record: (r) => recordLink(r.id),
+                  Record: (r) => reportSource(r.id),
                   Summary: "title",
                   ...(selected === "all" && { Status: "state" }),
                   Priority: "priority",
@@ -456,7 +457,7 @@ export function Workflows({ rows, startMonth, endMonth, kind, onKind, options, f
                   ...(kind === "CHG" && { Risk: "risk" }),
                   ...(kind !== "REQ" && {
                     "Affected CI / asset": (r) =>
-                      r.items.length ? <div className="affected-links">{r.items.map(recordLink)}</div> : "—",
+                      r.items.length ? <div className="affected-links">{r.items.map(reportSource)}</div> : "—",
                   }),
                   "Assigned team": "team",
                   Owner: (r) => r.owner || "—",

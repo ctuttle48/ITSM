@@ -25,7 +25,7 @@ import { NewWork, Extras, opsActions } from "./ops";
 import { ChangePlan, Changes } from "./changes";
 import { TicketProgress, Journey, MyChanges, Processes, ShareProgress, SharedChanges } from "./flow";
 import { ReportCharts, Sources } from "./charts";
-import { Executive, Metrics, Reports, Download, Health, Data } from "./report";
+import { Executive, Metrics, Reports, Download, Health, Data, ReportMonth, currentMonth } from "./report";
 async function sso() {
   const result = await api("oidc/start", {});
   sessionStorage.oidc = result.state;
@@ -33,21 +33,64 @@ async function sso() {
 }
 import { Controls, Customer } from "./admin";
 const reason = field("reason", "Reason");
+const personas = [
+  ["standard", "Standard User", "Report issues and track requests", "M16 21v-2a6 6 0 0 0-12 0v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M19 8v6m-3-3h6"],
+  ["engineer", "IT Engineer", "Investigate and resolve tickets", "M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"],
+  ["itsmadmin", "ITSM Admin", "Manage accounts and settings", "M12 2l9 4v5c0 5-5 9-9 11-4-2-9-6-9-11V6z M8 12l3 3 5-6"],
+  ["executive", "Executive User", "Explore reporting and metrics", "M3 3v18h18M8 17v-5m5 5V5m5 12V9"],
+];
 function Login({ info }) {
+  const testing = location.hash === "#personas";
+  const [selected, select] = state("");
+  effect(() => {
+    if (selected) document.querySelector(".persona-login input[type=password]")?.focus();
+  }, [selected]);
   async function login(body) {
     const login = await api("login", body);
+    if (testing) sessionStorage.personaTest = "1";
+    else sessionStorage.removeItem("personaTest");
     sessionStorage.desk = login.token;
     location.hash = login.home;
     location.reload();
   }
   return (
-    <div className="sign">
+    <div className={testing ? "sign persona-login" : "sign"}>
       <div className="panel">
         <img width="145" src={info.org.logo || "/emprise.svg"} alt="Emprise Bank" />
-        <h1>{info.org.name}</h1>
+        <h1>{testing ? "Choose your test account" : info.org.name}</h1>
+        {testing && (
+          <>
+            <p>Select a role, then enter your tester password.</p>
+            <div className="persona-grid">
+              {personas.map(([id, name, hint, icon]) => (
+                <button type="button" key={id} aria-pressed={selected === id}
+                  onClick={() => {
+                    select(id);
+                    if (selected === id) document.querySelector(".persona-login input[type=password]")?.focus();
+                  }}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none"
+                    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={icon} />
+                  </svg>
+                  <strong>{name}</strong>
+                  <span>{hint}</span>
+                </button>
+              ))}
+            </div>
+            {selected && (
+              <Form key={selected}
+                fields={[field("password", "Password", "password"),
+                  field("otp", "Authenticator code (if enabled)", "text", false)]}
+                submit={"Sign in as " + personas.find(([id]) => id === selected)[1]}
+                onSave={(body) => login({ ...body, id: selected })} />
+            )}
+            <a href="#login">Use another account</a>
+          </>
+        )}
+        {!testing && !info.demo && <a href="#personas">Choose a test account</a>}
         {info.entra && <Button onClick={sso}>Sign in with Microsoft</Button>}
         {sessionStorage.loginError && <p role="alert">{sessionStorage.loginError}</p>}
-        {info.demo ? (
+        {testing ? null : info.demo ? (
           <>
             <p>Local training workspace. Use fictional information only.</p>
             {Object.entries({
@@ -557,8 +600,17 @@ function Record({ id, refresh }) {
   );
 }
 function Dashboard() {
-  const [filters, set] = state({}),
+  const [filters, set] = state(() => ({ month: currentMonth() })),
     [ids, show] = state(null);
+  function changePeriod(month) {
+    const next = { ...filters };
+    delete next.from;
+    delete next.to;
+    if (month) next.month = month;
+    else delete next.month;
+    set(next);
+    show(null);
+  }
   const data = load("dashboard?" + new URLSearchParams(filters));
   return (
     <div className="studio">
@@ -568,8 +620,14 @@ function Dashboard() {
           Build a custom report →
         </a>
       </div>
+      <div className="cluster surface">
+        {filters.month && <ReportMonth value={filters.month} onChange={changePeriod} />}
+        <Button onClick={() => changePeriod(filters.month ? null : currentMonth())}>
+          {filters.month ? "Custom date range" : "Use current month"}
+        </Button>
+      </div>
       <div className="report-filters surface">
-        {["kind", "team", "service", "priority", "department", "from", "to"].map((k) => (
+        {["kind", "team", "service", "priority", "department", ...(filters.month ? [] : ["from", "to"])].map((k) => (
           <label key={k}>
             {
               {
@@ -877,7 +935,8 @@ function App() {
     <div style={{ "--navy": me.org.theme }}>
       <Header demo={info.demo} path={path} arg={arg} />
       <main key={hash + version}>
-        {!path || path === "home" ? (
+        {!path || path === "home" ||
+        (!has("reports") && ["dashboard", "executive", "custom"].includes(path)) ? (
           <Home />
         ) : (
           <div className="wrap content">{pages[path] || <List path={path} arg={arg} />}</div>

@@ -12,6 +12,29 @@ import org.junit.jupiter.api.*;
 
 class DeliveryTest extends Fixture {
   @Test
+  void reportOnlyTeamsAndChicagoMonths() throws Exception {
+    d.now = Instant.parse("2026-03-01T05:59:00Z");
+    String id = incident();
+    var feb = obj("month", "2026-02", "kind", "INC");
+    var mar = obj("month", "2026-03", "kind", "INC");
+    assertThrows(Fault.class, () -> Reports.summary(d, feb));
+    as("admin");
+    var row = Desk.get(d, id, false);
+    d.profile.put("roles", arr("reports")).put("modules", arr("INC"));
+    assertTrue(Reports.summary(d, feb).getJSONArray("states").isEmpty());
+    d.profile.put("reportTeams", arr(row.getString("team")));
+    assertFalse(Desk.staff(d, row));
+    assertFalse(Desk.visible(d, row));
+    assertEquals(1, Reports.summary(d, feb).getJSONArray("states").length());
+    assertTrue(Reports.summary(d, mar).getJSONArray("states").isEmpty());
+    assertEquals(1, Analytics.executive(d, feb).getJSONArray("workflows").length());
+    assertFalse(Analytics.metrics(d, feb).isEmpty());
+    assertEquals(Instant.parse("2026-04-01T05:00:00Z"), Reports.window(d, mar).end());
+    d.profile.put("modules", arr("KB"));
+    assertTrue(Reports.summary(d, feb).getJSONArray("states").isEmpty());
+  }
+
+  @Test
   void workflowCohortsAndMonthlyLine() throws Exception {
     d.now = Instant.parse("2026-03-01T04:30:00Z");
     incident();

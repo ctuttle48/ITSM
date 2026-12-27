@@ -252,6 +252,7 @@ export const recordLink = (id) => (
     {id}
   </a>
 );
+export const reportSource = (id) => has("agent") ? recordLink(id) : <span key={id}>{id}</span>;
 export const cards = {
   INC: "Incident",
   REQ: "Request",

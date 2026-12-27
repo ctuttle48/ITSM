@@ -16,7 +16,7 @@ import {
   choice,
   Button,
   Table,
-  recordLink,
+  reportSource,
   cards,
 } from "./base";
 function Chart({ r, show }) {
@@ -36,8 +36,38 @@ function Chart({ r, show }) {
     </div>
   );
 }
+export function currentMonth() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    year: "numeric", month: "2-digit", timeZone: session.zone,
+  }).formatToParts(new Date());
+  return ["year", "month"].map((key) => parts.find((p) => p.type === key).value).join("-");
+}
+
+export function ReportMonth({ value, onChange, label = "Reporting month" }) {
+  const current = currentMonth();
+  function shift(offset) {
+    const date = new Date(value + "-01T00:00:00Z");
+    date.setUTCMonth(date.getUTCMonth() + offset);
+    onChange(date.toISOString().slice(0, 7));
+  }
+  return (
+    <div className="report-month">
+      <button type="button" className="plain" aria-label="Previous month" onClick={() => shift(-1)}>←</button>
+      <label>{label}
+        <input type="month" max={current} value={value} onChange={(e) => {
+          if (e.target.validity.valid && /^\d{4}-\d{2}$/.test(e.target.value)) onChange(e.target.value);
+        }} />
+      </label>
+      <button type="button" className="plain" aria-label="Next month" disabled={value >= current}
+        onClick={() => shift(1)}>→</button>
+      <button type="button" className="plain" disabled={value === current}
+        onClick={() => onChange(current)}>This month</button>
+    </div>
+  );
+}
+
 export function Executive() {
-  const [q, set] = state({ period: "month" }),
+  const [q, set] = state(() => ({ period: "month", month: currentMonth() })),
     [kind, setKind] = state("INC"),
     [filters, filter] = state({}),
     [detail, show] = state(null);
@@ -79,17 +109,10 @@ export function Executive() {
       <div className="page-title">
         <h1>Executive dashboard</h1>
         <div className="cluster">
-          <label>
-            Through month{" "}
-            <input
-              type="month"
-              value={q.month || last?.endMonth || ""}
-              onChange={(e) => {
-                set({ ...q, month: e.target.value || undefined });
-                show(null);
-              }}
-            />
-          </label>
+          <ReportMonth label="Through month" value={q.month} onChange={(month) => {
+            set({ ...q, month });
+            show(null);
+          }} />
           <label>
             Period
             <select
@@ -159,7 +182,7 @@ export function Executive() {
                 </p>
                 <Table
                   rows={detail.members}
-                  columns={{ Source: (m) => recordLink(m.id), Contribution: "value" }}
+                  columns={{ Source: (m) => reportSource(m.id), Contribution: "value" }}
                 />
               </Dialog>
             )}

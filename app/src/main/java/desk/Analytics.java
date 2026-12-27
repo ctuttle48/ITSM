@@ -51,7 +51,7 @@ class Analytics {
                   && (Desk.own(d, r)
                       || contains(policy.optJSONArray("departmentGrants"), d.actor)
                           && d.profile.optString("department").equals(r.optString("department")))
-              : Desk.staff(d, r);
+              : Reports.permitted(d, r);
       if (eligible) ids.put(r.getString("id"));
     }
     return ids;
@@ -237,26 +237,27 @@ class Analytics {
 
   static JSONArray metrics(Db d, JSONObject q) throws SQLException {
     JSONArray ids = allowed(d, q, false);
-    Instant end = time(q.optString("to", d.now.plusSeconds(1).toString()));
-    Instant start = time(q.optString("from", "2000-01-01T00:00:00Z"));
+    var range = Reports.window(d, q);
+    Instant end = range.end(), start = range.start();
+    Instant asOf = end.isBefore(d.now) ? end : d.now;
     return d.rows(
         """
         with records as (
-          select w.*, (select following->>'state' from history h where h.object_id=w.id and following->>'state' is not null and h.at<? order by h.at desc,seq desc limit 1) as was
+          select w.*, w.created>=? as opened, (select following->>'state' from history h where h.object_id=w.id and following->>'state' is not null and h.at<? order by h.at desc,seq desc limit 1) as was
           from work w where w.id in (select jsonb_array_elements_text(?::jsonb)) and w.created<?
         ), flags as (
         select id,kind,unnest(array[
-          case when created>=? then 'Opened' end,
+          case when opened then 'Opened' end,
           case when kind in ('INC','REQ','PRB') and was not in ('Resolved','Fulfilled','Closed','Canceled','Rejected') then 'Backlog at period end' end,
-          case when kind='INC' and data->>'major'='true' then 'Major incidents' end,
-          case when data->>'reopens' is not null then 'Reopened' end,
+          case when opened and kind='INC' and data->>'major'='true' then 'Major incidents' end,
+          case when opened and data->>'reopens' is not null then 'Reopened' end,
           case when kind='REQ' and exists(select 1 from tasks t where t.record=r.id and status not in ('Done','Canceled') and due<?) then 'Overdue tasks' end,
-          case when kind='CHG' and data->>'type'='Emergency' then 'Emergency changes' end,
-          case when kind='CHG' and data->>'rollbackEvidence' is not null then 'Rolled back' end,
+          case when opened and kind='CHG' and data->>'type'='Emergency' then 'Emergency changes' end,
+          case when opened and kind='CHG' and data->>'rollbackEvidence' is not null then 'Rolled back' end,
           case when kind='PRB' and data->>'known'='true' then 'Known errors' end,
           case when kind='PRB' and (data->>'due')::timestamptz<? and state not in ('Resolved','Closed') then 'Overdue actions' end,
           case when kind='KB' and state='Review due' then 'Reviews due' end,
-          case when kind='KB' and exists(select 1 from activity a where a.id=r.id and event='view') then 'Articles viewed' end,
+          case when kind='KB' and exists(select 1 from activity a where a.id=r.id and event='view' and a.at>=? and a.at<?) then 'Articles viewed' end,
           case when kind='AST' and state='In stock' then 'Unassigned inventory' end,
           case when kind='AST' and state='Assigned' and nullif(data->>'returnDue','')::date<?::date then 'Overdue returns' end,
           case when kind='AST' and nullif(data->>'warranty','')::date between ?::date and ?::date+30 then 'Warranty within 30 days' end,
@@ -265,18 +266,11 @@ class Analytics {
         ]) metric from records r)
         select kind,metric,count(*) n,json_agg(id) ids from flags where metric is not null group by kind,metric order by kind,metric
         """,
+        start,
         end,
         ids,
         end,
-        start,
-        d.now,
-        d.now,
-        d.now,
-        d.now,
-        d.now,
-        d.now,
-        d.now,
-        d.now,
-        d.now);
+        asOf, asOf, start, end,
+        asOf, asOf, asOf, asOf, asOf, asOf, asOf);
   }
 }

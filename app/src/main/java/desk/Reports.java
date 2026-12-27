@@ -8,6 +8,34 @@ import java.util.*;
 import org.json.*;
 
 class Reports {
+  // Reporting teams grant access to report rows, never to ticket operations.
+  static boolean permitted(Db d, JSONObject row) {
+    return d.role("reports")
+        && (Desk.staff(d, row)
+            || (contains(d.profile.optJSONArray("reportTeams"), row.getString("team"))
+                && contains(d.profile.optJSONArray("modules"), row.getString("kind"))));
+  }
+
+  record Window(Instant start, Instant end) {}
+
+  static Window window(Db d, JSONObject q) throws SQLException {
+    if (q.has("month")) {
+      var zone = ZoneId.of(d.cfg("organization").getString("zone"));
+      try {
+        var month = YearMonth.parse(q.getString("month"));
+        return new Window(
+            month.atDay(1).atStartOfDay(zone).toInstant(),
+            month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant());
+      } catch (DateTimeException e) {
+        throw new Fault(422, "Choose a valid month");
+      }
+    }
+    Instant start = time(q.optString("from", "2000-01-01T00:00:00Z")),
+        end = time(q.optString("to", d.now.plusSeconds(1).toString()));
+    check(start.isBefore(end), "Check date range");
+    return new Window(start, end);
+  }
+
   static boolean filter(JSONObject r, JSONObject q) {
     for (String k :
         new String[] {"kind", "service", "team", "priority", "state", "requester", "department"})
@@ -26,18 +54,10 @@ class Reports {
   }
 
   static JSONObject summary(Db d, JSONObject q) throws SQLException {
-    allow(d.role("reports"));
-    var ids = arr();
-    for (Object o :
-        d.rows(
-            "select w.*,p.profile->>'department' department from work w join people p on"
-                + " p.id=w.requester")) {
-      JSONObject r = (JSONObject) o;
-      if (Desk.staff(d, r) && filter(r, q)) ids.put(r.getString("id"));
-    }
-    Instant start = time(q.optString("from", "2000-01-01T00:00:00Z")),
-        end = time(q.optString("to", d.now.plusSeconds(1).toString()));
-    check(start.isBefore(end), "Check date range");
+    var ids = Analytics.allowed(d, q, false);
+    var range = window(d, q);
+    Instant start = range.start(), end = range.end();
+    Instant asOf = end.isBefore(d.now) ? end : d.now;
     String scope = "id in (select jsonb_array_elements_text(?::jsonb))";
     var breakdown =
         d.rows(
@@ -54,14 +74,14 @@ class Reports {
       var open = arr();
       for (Object o :
           d.rows(
-              "select id,state,data->'sla' c from work where "
+              "select id,state,created,data->'sla' c from work where "
                   + scope
                   + " and state not in ('Canceled','Rejected') and data->'sla' is not null",
               ids)) {
         var r = (JSONObject) o;
         String id = r.getString("id");
         var c = r.getJSONObject("c");
-        Clocks.advance(c, d.now);
+        Clocks.advance(c, asOf);
         long elapsed = c.getLong(n), target = c.getJSONObject("rule").getLong(n) * 60;
         if (c.has(n + "At")) {
           Instant t = time(c.getString(n + "At"));
@@ -69,7 +89,9 @@ class Reports {
             completed.put(id);
             if (elapsed <= target) met.put(id);
           }
-        } else if (elapsed >= target && !Desk.terminal.contains(r.getString("state"))) open.put(id);
+        } else if (elapsed >= target && !Desk.terminal.contains(r.getString("state"))
+            && !time(r.getString("created")).isBefore(start)
+            && time(r.getString("created")).isBefore(end)) open.put(id);
       }
       totals.put(
           n,
@@ -151,7 +173,7 @@ class Reports {
             round((percentile_cont(0.5) within group(order by v))::numeric,1) median,json_agg(id) ids
             from valueset where v is not null group by kind,label order by kind,label
             """,
-            ids, start, end, d.now));
+            ids, start, end, asOf));
     return totals;
   }
 
