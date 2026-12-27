@@ -1,5 +1,21 @@
 # IT Service Center
 
+## Self-hosted service desk
+
+Double-click **start-desk.cmd** on the prepared Windows machine and open [the training portal](http://127.0.0.1:8090/). Choose **Alex** to report an outage or request a service. Sign out and choose **Jordan** to work the queue or **Riley** to publish a workflow. Use fictional details only.
+
+Select **Menu** on a small screen. As **Jordan**, open **Changes → Change calendar** or **Reporting → Executive dashboard**. The local training database includes a sample under **My work → My tickets → Change updates**. Choose **Morgan** to review a pending change in **Changes → Change control**. See the [navigation guide](docs/ADMIN.md#navigation).
+
+This is a development deployment. The Java 21 server, PostgreSQL database, React workspace, scheduler and delivery worker run separately from the original demo. Public GitHub Pages does not host this server or its records.
+
+- [Installation, tests and recovery](docs/SETUP.md)
+- [Roles, workflows and administrator guide](docs/ADMIN.md)
+- [Metric dictionary](docs/METRICS.md)
+- [Versioned integration API](docs/openapi.json)
+- [Acceptance evidence, gaps and next steps](docs/ITSM_PROGRESS.md)
+
+## Original standalone demo
+
 This is a React and Java demonstration of an IT service desk. Use fictional details only. No one at the bank receives these requests.
 
 ## Try it on Windows

@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!app/
+app/*
+!app/ui/
+!app/pom.xml
+!app/package*.json
+!app/src/
+app/src/*
+!app/src/main/
+!frontend/

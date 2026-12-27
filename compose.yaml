@@ -1,0 +1,78 @@
+name: service-center
+x-desk: &desk
+  build: .
+  image: itsm-local:1
+  environment: &env
+    ITSM_DB: jdbc:postgresql://db:5432/desk
+    PGUSER: desk_app
+    PGPASSWORD: ${PGPASSWORD:?Set a unique database password}
+    ITSM_DEMO: ${ITSM_DEMO:-false}
+    ITSM_HOST: 0.0.0.0
+    ITSM_SMTP: mail:1025
+    ITSM_BASE: ${ITSM_BASE:-http://127.0.0.1:8090}
+    ITSM_TENANT: ${ITSM_TENANT:-}
+    ITSM_CLIENT: ${ITSM_CLIENT:-}
+    ITSM_CLIENT_SECRET: ${ITSM_CLIENT_SECRET:-}
+    ITSM_MONITOR_KEY: ${ITSM_MONITOR_KEY:-}
+    ITSM_INBOUND_KEY: ${ITSM_INBOUND_KEY:-}
+    ITSM_MFA_ADMIN: ${ITSM_MFA_ADMIN:-}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+services:
+  db:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_DB: desk
+      POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?Set a separate bootstrap password}
+      APP_PASSWORD: ${PGPASSWORD:?Set database password}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./ops/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U desk_app -d desk"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+  migrate:
+    <<: *desk
+    restart: "no"
+    environment:
+      <<: *env
+      ITSM_ADMIN_PASSWORD: ${ITSM_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["migrate"]
+  web:
+    <<: *desk
+    ports: ["127.0.0.1:8090:8090"]
+  worker:
+    <<: *desk
+    command: ["worker"]
+  scheduler:
+    <<: *desk
+    command: ["scheduler"]
+  mail:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:8025:8025"]
+  backup:
+    image: postgres:16.11-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGUSER: desk_app
+      PGDATABASE: desk
+      PGPASSWORD: ${PGPASSWORD:?Set database password}
+      INTERVAL_SECONDS: ${BACKUP_INTERVAL:-86400}
+      RETAIN_DAYS: ${BACKUP_DAYS:-14}
+    volumes:
+      - archive:/archives
+      - ./ops/backup.sh:/backup.sh:ro
+    entrypoint: ["sh","/backup.sh"]
+volumes:
+  pg:
+  archive:

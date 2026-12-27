@@ -1,0 +1,13 @@
+alter table files add column field_key text;
+alter table replies add column field_key text;
+alter table catalog add constraint revision_positive check(revision>0);
+alter table work add constraint valid_kind check(kind in ('INC','REQ','AST','PRB','CHG','CI','KB'));
+create index approval_open on approvals(record,status,deadline);
+create index records_clock on work((data->>'source')) where kind='INC';
+create index activity_time on activity(at);
+create table deliveries(job bigint references jobs, at timestamptz not null, attempt int not null, outcome text not null);
+create table inbox_failures(channel text,event text,payload jsonb not null, primary key(channel,event),foreign key(channel,event) references connectors);
+create table heartbeats(service text primary key, checked timestamptz not null);
+update settings set value=value||'{"targets":{"75":"assignee","90":"lead","100":"escalate"},"triggers":{}}' where name='notifications';
+update settings set value=value||'{"eligible":["INC","REQ"]}' where name='survey';
+update settings set value=value||'{"reopenDays":7}' where name='organization';

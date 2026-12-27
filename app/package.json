@@ -1,0 +1,13 @@
+{
+  "name": "service-center-ui",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "esbuild ui/main.jsx --bundle --outfile=target/desk.js",
+    "test": "node browser.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1"
+  }
+}

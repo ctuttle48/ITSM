@@ -1,2 +1,6 @@
 /.itsm-demo/
 *.class
+/app/target/
+/.env
+/.local/
+node_modules/
